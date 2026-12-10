@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Supervisor Performance Scorecard — REDS Electric</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --header: #0f172a;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --pass-bg: #dcfce7;
+      --pass-fg: #166534;
+      --fail-bg: #fee2e2;
+      --fail-fg: #991b1b;
+      --na-bg: #f1f5f9;
+      --na-fg: #475569;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      background: var(--header);
+      color: #fff;
+      padding: 20px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 1.35rem; font-weight: 700; }
+    header .sub { color: #94a3b8; font-size: 0.85rem; margin-top: 2px; }
+    .meta-pill {
+      background: rgba(255,255,255,0.1);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      color: #cbd5e1;
+    }
+    main { max-width: 1360px; margin: 20px auto; padding: 0 18px 48px; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .kpi-card .label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+    .kpi-card .value { font-size: 1.55rem; font-weight: 700; margin: 4px 0 2px; }
+    .kpi-card .hint { font-size: 0.78rem; color: var(--muted); }
+    .toolbar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: flex-end;
+      margin-bottom: 16px;
+    }
+    .tabs {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+    }
+    .tabs button {
+      border: none;
+      background: transparent;
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      color: var(--muted);
+    }
+    .tabs button.active {
+      background: var(--accent);
+      color: #fff;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 0.72rem; font-weight: 600; color: var(--muted); text-transform: uppercase; }
+    .field input, .field select {
+      height: 34px;
+      padding: 0 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.85rem;
+      background: #fff;
+      color: var(--text);
+    }
+    .field input[type="number"] { width: 76px; }
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+    th {
+      background: #f8fafc;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+    th:hover { color: var(--text); }
+    th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    tr.clickable:hover { background: var(--accent-soft); cursor: pointer; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.73rem;
+      font-weight: 700;
+      letter-spacing: .02em;
+    }
+    .pass { background: var(--pass-bg); color: var(--pass-fg); }
+    .fail { background: var(--fail-bg); color: var(--fail-fg); }
+    .na { background: var(--na-bg); color: var(--na-fg); }
+    .sub-row td { background: #f8fafc; padding: 0; }
+    .sub-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    .sub-table th { background: #eef2f7; font-size: 0.7rem; }
+    .sub-table td, .sub-table th { padding: 7px 12px; border-bottom: 1px solid var(--border); }
+    .btn-link {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--accent);
+      border-radius: 6px;
+      padding: 3px 9px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-link:hover { background: var(--accent-soft); }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15,23,42,0.55);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff; border-radius: 12px; max-width: 1080px; width: 100%;
+      max-height: 85vh; display: flex; flex-direction: column; overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.25);
+    }
+    .modal-header {
+      padding: 14px 18px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .modal-header h2 { margin: 0; font-size: 1.05rem; }
+    .modal-body { overflow: auto; }
+    .empty { padding: 32px; text-align: center; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Supervisor Performance Scorecard</h1>
+      <div class="sub">Line-item-weighted ProcureDesk &amp; E-Tracker KPIs by Supervisor and Project</div>
+    </div>
+    <div class="meta-pill" id="generatedAt">Loading data...</div>
+  </header>
+
+  <main>
+    <section class="kpi-grid" id="summaryCards"></section>
+
+    <section class="toolbar">
+      <div class="field">
+        <label>View Mode</label>
+        <div class="tabs">
+          <button id="tabSupervisor" class="active" type="button">By Supervisor (Subset by Project)</button>
+          <button id="tabProject" type="button">By Project Number</button>
+        </div>
+      </div>
+
+      <div class="field" style="flex:1; min-width:190px;">
+        <label for="searchInput">Search (Project # / Supervisor)</label>
+        <input id="searchInput" type="text" placeholder="e.g. #18276 or Nelson" />
+      </div>
+
+      <div class="field">
+        <label for="gradeFilter">Status Filter</label>
+        <select id="gradeFilter">
+          <option value="all">All Rows</option>
+          <option value="any_fail">Any Fail</option>
+          <option value="all_pass">All Pass (Evaluated)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="minLines">Min Line Items</label>
+        <input id="minLines" type="number" min="0" value="1" />
+      </div>
+
+      <div class="field">
+        <label for="threshOrder">Order ≥7d %</label>
+        <input id="threshOrder" type="number" min="0" max="100" value="75" />
+      </div>
+
+      <div class="field">
+        <label for="threshRecv">Recv ≤3d %</label>
+        <input id="threshRecv" type="number" min="0" max="100" value="75" />
+      </div>
+
+      <div class="field">
+        <label for="threshDriver">Driver %</label>
+        <input id="threshDriver" type="number" min="0" max="100" value="75" />
+      </div>
+    </section>
+
+    <section class="table-wrap" id="tableContainer"></section>
+  </main>
+
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modalTitle">Project PO Details</h2>
+        <button class="btn-link" id="modalClose" type="button">Close</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      raw: { scorecard: [], orders: [], generatedAtUtc: "" },
+      view: "supervisor",
+      sortCol: "TotalOrderLineItems",
+      sortDir: "desc",
+      expandedSupervisors: new Set(),
+    };
+
+    const fmtPct = (v) => (v === null || v === undefined ? "—" : `${Number(v).toFixed(1)}%`);
+    const fmtInt = (v) => (v === null || v === undefined ? "0" : Number(v).toLocaleString());
+
+    function badge(pct, threshold) {
+      if (pct === null || pct === undefined || Number.isNaN(pct)) {
+        return `<span class="badge na">N/A</span>`;
+      }
+      const ok = Number(pct) >= threshold;
+      return `<span class="badge ${ok ? "pass" : "fail"}">${ok ? "PASS" : "FAIL"} (${Number(pct).toFixed(1)}%)</span>`;
+    }
+
+    function getThresholds() {
+      return {
+        order: Number(document.getElementById("threshOrder").value) || 75,
+        recv: Number(document.getElementById("threshRecv").value) || 75,
+        driver: Number(document.getElementById("threshDriver").value) || 75,
+      };
+    }
+
+    function rowMatchesFilter(row, t, q, gradeFilter, minLines) {
+      if ((row.TotalOrderLineItems || 0) < minLines) return false;
+      if (q) {
+        const hay = `${row.ProjectCode || ""} ${row.CleanProjectCode || ""} ${row.SiteSupervisor || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      const p1 = row.OrderingAdvanceNoticePct !== null ? row.OrderingAdvanceNoticePct >= t.order : null;
+      const p2 = row.ReceivingWithin3DaysPct !== null ? row.ReceivingWithin3DaysPct >= t.recv : null;
+      const p3 = row.DriverWeeklyCompliancePct !== null ? row.DriverWeeklyCompliancePct >= t.driver : null;
+      const evals = [p1, p2, p3].filter((x) => x !== null);
+      if (gradeFilter === "any_fail") return evals.some((x) => x === false);
+      if (gradeFilter === "all_pass") return evals.length > 0 && evals.every((x) => x === true);
+      return true;
+    }
+
+    function sortRows(rows) {
+      const col = state.sortCol;
+      const dir = state.sortDir === "asc" ? 1 : -1;
+      return [...rows].sort((a, b) => {
+        const va = a[col];
+        const vb = b[col];
+        if (va === null || va === undefined) return 1;
+        if (vb === null || vb === undefined) return -1;
+        if (typeof va === "number" && typeof vb === "number") return (va - vb) * dir;
+        return String(va).localeCompare(String(vb), undefined, { numeric: true }) * dir;
+      });
+    }
+
+    function renderSummary(filtered) {
+      const t = getThresholds();
+      const totLines = filtered.reduce((s, r) => s + (r.TotalOrderLineItems || 0), 0);
+      const advLines = filtered.reduce((s, r) => s + (r.AdvanceNoticeLineItems || 0), 0);
+      const evalRecv = filtered.reduce((s, r) => s + (r.EvaluatedReceivingLineItems || 0), 0);
+      const onTimeRecv = filtered.reduce((s, r) => s + (r.OnTimeReceivingLineItems || 0), 0);
+      const drvRows = filtered.filter((r) => r.DriverWeeklyCompliancePct !== null);
+      const drvPass = drvRows.filter((r) => r.DriverWeeklyCompliancePct >= t.driver).length;
+
+      const ordPct = totLines ? (100 * advLines) / totLines : null;
+      const recvPct = evalRecv ? (100 * onTimeRecv) / evalRecv : null;
+      const drvPct = drvRows.length ? (100 * drvPass) / drvRows.length : null;
+
+      document.getElementById("summaryCards").innerHTML = `
+        <div class="kpi-card">
+          <div class="label">Scope</div>
+          <div class="value">${fmtInt(filtered.length)} Projects</div>
+          <div class="hint">${fmtInt(totLines)} non-cancelled line items</div>
+        </div>
+        <div class="kpi-card">
+          <div class="label">Ordering ≥ 7 Days Advance</div>
+          <div class="value">${fmtPct(ordPct)}</div>
+          <div class="hint">${badge(ordPct, t.order)} &nbsp; ${fmtInt(advLines)} / ${fmtInt(totLines)} lines</div>
+        </div>
+        <div class="kpi-card">
+          <div class="label">Receiving ≤ 3 Days Check-In</div>
+          <div class="value">${fmtPct(recvPct)}</div>
+          <div class="hint">${badge(recvPct, t.recv)} &nbsp; ${fmtInt(onTimeRecv)} / ${fmtInt(evalRecv)} lines</div>
+        </div>
+        <div class="kpi-card">
+          <div class="label">Weekly Driver Updates</div>
+          <div class="value">${fmtPct(drvPct)}</div>
+          <div class="hint">${badge(drvPct, t.driver)} &nbsp; ${fmtInt(drvPass)} / ${fmtInt(drvRows.length)} tracked projects</div>
+        </div>
+      `;
+    }
+
+    function renderSupervisorView(filtered, t) {
+      const bySup = new Map();
+      for (const r of filtered) {
+        const sup = r.SiteSupervisor || "Unassigned";
+        if (!bySup.has(sup)) {
+          bySup.set(sup, {
+            SiteSupervisor: sup,
+            projects: [],
+            TotalOrders: 0,
+            TotalOrderLineItems: 0,
+            AdvanceNoticeLineItems: 0,
+            EvaluatedReceivingLineItems: 0,
+            OnTimeReceivingLineItems: 0,
+            DriverTracked: 0,
+            DriverPass: 0,
+          });
+        }
+        const g = bySup.get(sup);
+        g.projects.push(r);
+        g.TotalOrders += r.TotalOrders || 0;
+        g.TotalOrderLineItems += r.TotalOrderLineItems || 0;
+        g.AdvanceNoticeLineItems += r.AdvanceNoticeLineItems || 0;
+        g.EvaluatedReceivingLineItems += r.EvaluatedReceivingLineItems || 0;
+        g.OnTimeReceivingLineItems += r.OnTimeReceivingLineItems || 0;
+        if (r.DriverWeeklyCompliancePct !== null) {
+          g.DriverTracked += 1;
+          if (r.DriverWeeklyCompliancePct >= t.driver) g.DriverPass += 1;
+        }
+      }
+
+      const supRows = [...bySup.values()].map((g) => ({
+        ...g,
+        ProjectCount: g.projects.length,
+        OrderingAdvanceNoticePct: g.TotalOrderLineItems ? (100 * g.AdvanceNoticeLineItems) / g.TotalOrderLineItems : null,
+        ReceivingWithin3DaysPct: g.EvaluatedReceivingLineItems ? (100 * g.OnTimeReceivingLineItems) / g.EvaluatedReceivingLineItems : null,
+        DriverWeeklyCompliancePct: g.DriverTracked ? (100 * g.DriverPass) / g.DriverTracked : null,
+      }));
+
+      const sorted = sortRows(supRows);
+      if (!sorted.length) {
+        document.getElementById("tableContainer").innerHTML = `<div class="empty">No matching supervisors found.</div>`;
+        return;
+      }
+
+      const th = (col, label, isNum = false) =>
+        `<th class="${isNum ? "num" : ""}" data-col="${col}">${label}${state.sortCol === col ? (state.sortDir === "asc" ? " ▲" : " ▼") : ""}</th>`;
+
+      let html = `<table><thead><tr>
+        ${th("SiteSupervisor", "Supervisor")}
+        ${th("ProjectCount", "Projects", true)}
+        ${th("TotalOrders", "Orders", true)}
+        ${th("TotalOrderLineItems", "Line Items", true)}
+        ${th("OrderingAdvanceNoticePct", "Order ≥ 7d", false)}
+        ${th("ReceivingWithin3DaysPct", "Recv ≤ 3d", false)}
+        ${th("DriverWeeklyCompliancePct", "Driver Weekly", false)}
+      </tr></thead><tbody>`;
+
+      for (const s of sorted) {
+        const expanded = state.expandedSupervisors.has(s.SiteSupervisor);
+        html += `<tr class="clickable sup-row" data-sup="${encodeURIComponent(s.SiteSupervisor)}">
+          <td><strong>${expanded ? "▾" : "▸"} ${escapeHtml(s.SiteSupervisor)}</strong></td>
+          <td class="num">${fmtInt(s.ProjectCount)}</td>
+          <td class="num">${fmtInt(s.TotalOrders)}</td>
+          <td class="num">${fmtInt(s.TotalOrderLineItems)}</td>
+          <td>${badge(s.OrderingAdvanceNoticePct, t.order)}</td>
+          <td>${badge(s.ReceivingWithin3DaysPct, t.recv)}</td>
+          <td>${badge(s.DriverWeeklyCompliancePct, t.driver)}</td>
+        </tr>`;
+
+        if (expanded) {
+          const projSorted = [...s.projects].sort((a, b) => (b.TotalOrderLineItems || 0) - (a.TotalOrderLineItems || 0));
+          html += `<tr class="sub-row"><td colspan="7"><table class="sub-table"><thead><tr>
+            <th>Project</th><th class="num">Orders</th><th class="num">Line Items</th>
+            <th>Order ≥ 7d</th><th>Recv ≤ 3d</th><th>Driver Weekly</th><th>Stale Days</th><th>POs</th>
+          </tr></thead><tbody>`;
+          for (const p of projSorted) {
+            html += `<tr>
+              <td><strong>${escapeHtml(p.ProjectCode || p.CleanProjectCode || "—")}</strong></td>
+              <td class="num">${fmtInt(p.TotalOrders)}</td>
+              <td class="num">${fmtInt(p.TotalOrderLineItems)}</td>
+              <td>${badge(p.OrderingAdvanceNoticePct, t.order)}</td>
+              <td>${badge(p.ReceivingWithin3DaysPct, t.recv)}</td>
+              <td>${badge(p.DriverWeeklyCompliancePct, t.driver)}</td>
+              <td class="num">${p.DriverCurrentStaleDays ?? "—"}</td>
+              <td><button class="btn-link po-btn" data-proj="${encodeURIComponent(p.CleanProjectCode)}" data-sup="${encodeURIComponent(p.SiteSupervisor)}">View POs</button></td>
+            </tr>`;
+          }
+          html += `</tbody></table></td></tr>`;
+        }
+      }
+      html += `</tbody></table>`;
+      document.getElementById("tableContainer").innerHTML = html;
+    }
+
+    function renderProjectView(filtered, t) {
+      const sorted = sortRows(filtered);
+      if (!sorted.length) {
+        document.getElementById("tableContainer").innerHTML = `<div class="empty">No matching projects found.</div>`;
+        return;
+      }
+      const th = (col, label, isNum = false) =>
+        `<th class="${isNum ? "num" : ""}" data-col="${col}">${label}${state.sortCol === col ? (state.sortDir === "asc" ? " ▲" : " ▼") : ""}</th>`;
+
+      let html = `<table><thead><tr>
+        ${th("CleanProjectCode", "Project #")}
+        ${th("SiteSupervisor", "Supervisor")}
+        ${th("TotalOrders", "Orders", true)}
+        ${th("TotalOrderLineItems", "Line Items", true)}
+        ${th("OrderingAdvanceNoticePct", "Order ≥ 7d", false)}
+        ${th("ReceivingWithin3DaysPct", "Recv ≤ 3d", false)}
+        ${th("DriverWeeklyCompliancePct", "Driver Weekly", false)}
+        ${th("DriverCurrentStaleDays", "Stale Days", true)}
+        <th>Drilldown</th>
+      </tr></thead><tbody>`;
+
+      for (const p of sorted) {
+        html += `<tr class="clickable po-btn" data-proj="${encodeURIComponent(p.CleanProjectCode)}" data-sup="${encodeURIComponent(p.SiteSupervisor)}">
+          <td><strong>${escapeHtml(p.ProjectCode || p.CleanProjectCode || "—")}</strong></td>
+          <td>${escapeHtml(p.SiteSupervisor)}</td>
+          <td class="num">${fmtInt(p.TotalOrders)}</td>
+          <td class="num">${fmtInt(p.TotalOrderLineItems)}</td>
+          <td>${badge(p.OrderingAdvanceNoticePct, t.order)}</td>
+          <td>${badge(p.ReceivingWithin3DaysPct, t.recv)}</td>
+          <td>${badge(p.DriverWeeklyCompliancePct, t.driver)}</td>
+          <td class="num">${p.DriverCurrentStaleDays ?? "—"}</td>
+          <td><button class="btn-link" type="button">View POs</button></td>
+        </tr>`;
+      }
+      html += `</tbody></table>`;
+      document.getElementById("tableContainer").innerHTML = html;
+    }
+
+    function openPoModal(cleanProj, sup) {
+      const rows = state.raw.orders.filter(
+        (o) => (o.CleanProjectCode || "") === cleanProj && (o.SiteSupervisor || "Unassigned") === sup
+      );
+      document.getElementById("modalTitle").textContent = `Project #${cleanProj} — ${sup} (${rows.length} Orders)`;
+      let html = `<table><thead><tr>
+        <th>PO #</th><th>Supplier</th><th>Order Date</th><th class="num">Lines</th>
+        <th>Order ≥ 7d</th><th>Receipt Date</th><th>Check-In Date</th><th class="num">Days Lag</th><th>Receiving Grade</th>
+      </tr></thead><tbody>`;
+      for (const o of rows) {
+        const gradeCls = o.ReceivingGrade === "Pass (<= 3 Days)" ? "pass" : o.ReceivingGrade === "Fail (> 3 Days)" ? "fail" : "na";
+        html += `<tr>
+          <td><strong>${escapeHtml(o.POSlug || String(o.OrderID))}</strong></td>
+          <td>${escapeHtml(o.SupplierName || "—")}</td>
+          <td>${escapeHtml(o.OrderDate || "—")}</td>
+          <td class="num">${fmtInt(o.LineItemCount)}</td>
+          <td>${fmtPct(o.AdvanceNoticePassPct)}</td>
+          <td>${escapeHtml(o.LastReceiptDate || "—")}</td>
+          <td>${escapeHtml(o.LastReceiptCreatedAt || "—")}</td>
+          <td class="num">${o.DaysToCheckIn ?? "—"}</td>
+          <td><span class="badge ${gradeCls}">${escapeHtml(o.ReceivingGrade || "—")}</span></td>
+        </tr>`;
+      }
+      html += `</tbody></table>`;
+      document.getElementById("modalBody").innerHTML = rows.length ? html : `<div class="empty">No orders found.</div>`;
+      document.getElementById("modalBackdrop").classList.add("open");
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function render() {
+      const t = getThresholds();
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const gradeFilter = document.getElementById("gradeFilter").value;
+      const minLines = Number(document.getElementById("minLines").value) || 0;
+      const filtered = state.raw.scorecard.filter((r) => rowMatchesFilter(r, t, q, gradeFilter, minLines));
+
+      renderSummary(filtered);
+      if (state.view === "supervisor") {
+        renderSupervisorView(filtered, t);
+      } else {
+        renderProjectView(filtered, t);
+      }
+    }
+
+    document.getElementById("tabSupervisor").addEventListener("click", () => {
+      state.view = "supervisor";
+      document.getElementById("tabSupervisor").classList.add("active");
+      document.getElementById("tabProject").classList.remove("active");
+      render();
+    });
+
+    document.getElementById("tabProject").addEventListener("click", () => {
+      state.view = "project";
+      document.getElementById("tabProject").classList.add("active");
+      document.getElementById("tabSupervisor").classList.remove("active");
+      render();
+    });
+
+    for (const id of ["searchInput", "gradeFilter", "minLines", "threshOrder", "threshRecv", "threshDriver"]) {
+      document.getElementById(id).addEventListener("input", render);
+    }
+
+    document.getElementById("tableContainer").addEventListener("click", (e) => {
+      const th = e.target.closest("th[data-col]");
+      if (th) {
+        const col = th.dataset.col;
+        if (state.sortCol === col) {
+          state.sortDir = state.sortDir === "asc" ? "desc" : "asc";
+        } else {
+          state.sortCol = col;
+          state.sortDir = col === "SiteSupervisor" || col === "CleanProjectCode" ? "asc" : "desc";
+        }
+        render();
+        return;
+      }
+      const poBtn = e.target.closest(".po-btn");
+      if (poBtn) {
+        e.stopPropagation();
+        openPoModal(decodeURIComponent(poBtn.dataset.proj), decodeURIComponent(poBtn.dataset.sup));
+        return;
+      }
+      const supRow = e.target.closest("tr.sup-row");
+      if (supRow) {
+        const sup = decodeURIComponent(supRow.dataset.sup);
+        if (state.expandedSupervisors.has(sup)) state.expandedSupervisors.delete(sup);
+        else state.expandedSupervisors.add(sup);
+        render();
+      }
+    });
+
+    document.getElementById("modalClose").addEventListener("click", () => {
+      document.getElementById("modalBackdrop").classList.remove("open");
+    });
+    document.getElementById("modalBackdrop").addEventListener("click", (e) => {
+      if (e.target.id === "modalBackdrop") document.getElementById("modalBackdrop").classList.remove("open");
+    });
+
+    fetch("./scorecard_data.json")
+      .then((r) => r.json())
+      .then((data) => {
+        state.raw = data;
+        document.getElementById("generatedAt").textContent = `Snapshot: ${data.generatedAtUtc}`;
+        render();
+      })
+      .catch((err) => {
+        document.getElementById("tableContainer").innerHTML = `<div class="empty">Failed to load scorecard_data.json: ${escapeHtml(err)}</div>`;
+      });
+  </script>
+</body>
+</html>
