@@ -171,6 +171,21 @@
     .modal-header h2 { margin: 0; font-size: 1.05rem; }
     .modal-body { overflow: auto; }
     .empty { padding: 32px; text-align: center; color: var(--muted); }
+    .status-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .status-chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      height: 34px; padding: 0 10px;
+      border: 1px solid var(--border); border-radius: 6px;
+      background: #fff; font-size: 0.82rem; font-weight: 500; cursor: pointer;
+      user-select: none;
+    }
+    .status-chip input { margin: 0; accent-color: var(--accent); cursor: pointer; }
+    .status-chip:has(input:checked) { background: var(--accent-soft); border-color: var(--accent); color: #1e40af; font-weight: 600; }
+    .st-tag { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 0.72rem; font-weight: 600; background: #f1f5f9; color: #334155; }
+    .st-active { background: #dbeafe; color: #1e40af; }
+    .st-hold { background: #fef3c7; color: #92400e; }
+    .st-notstarted { background: #ede9fe; color: #5b21b6; }
+    .st-closed { background: #e2e8f0; color: #475569; }
   </style>
 </head>
 <body>
@@ -227,6 +242,17 @@
         <label for="threshDriver">Driver %</label>
         <input id="threshDriver" type="number" min="0" max="100" value="75" />
       </div>
+
+      <div class="field" style="flex-basis: 100%;">
+        <label>Project Status (Any Combination)</label>
+        <div class="status-group" id="statusFilters">
+          <label class="status-chip"><input type="checkbox" value="Active" checked /> Active</label>
+          <label class="status-chip"><input type="checkbox" value="Operational Hold" checked /> Operational Hold</label>
+          <label class="status-chip"><input type="checkbox" value="Not Started" checked /> Not Started</label>
+          <label class="status-chip"><input type="checkbox" value="Closed" checked /> Closed</label>
+          <label class="status-chip"><input type="checkbox" value="Unmapped" checked /> Unmapped</label>
+        </div>
+      </div>
     </section>
 
     <section class="table-wrap" id="tableContainer"></section>
@@ -270,7 +296,24 @@
       };
     }
 
-    function rowMatchesFilter(row, t, q, gradeFilter, minLines) {
+    function getSelectedStatuses() {
+      const checked = new Set();
+      document.querySelectorAll('#statusFilters input[type="checkbox"]:checked').forEach((cb) => checked.add(cb.value));
+      return checked;
+    }
+
+    function statusTag(st) {
+      const val = st || "Unmapped";
+      const cls = val === "Active" ? "st-active"
+        : val === "Operational Hold" ? "st-hold"
+        : val === "Not Started" ? "st-notstarted"
+        : val === "Closed" ? "st-closed"
+        : "";
+      return `<span class="st-tag ${cls}">${escapeHtml(val)}</span>`;
+    }
+
+    function rowMatchesFilter(row, t, q, gradeFilter, minLines, statuses) {
+      if (!statuses.has(row.ProjectStatus || "Unmapped")) return false;
       if ((row.TotalOrderLineItems || 0) < minLines) return false;
       if (q) {
         const hay = `${row.ProjectCode || ""} ${row.CleanProjectCode || ""} ${row.SiteSupervisor || ""}`.toLowerCase();
@@ -407,12 +450,13 @@
         if (expanded) {
           const projSorted = [...s.projects].sort((a, b) => (b.TotalOrderLineItems || 0) - (a.TotalOrderLineItems || 0));
           html += `<tr class="sub-row"><td colspan="7"><table class="sub-table"><thead><tr>
-            <th>Project</th><th class="num">Orders</th><th class="num">Line Items</th>
+            <th>Project</th><th>Status</th><th class="num">Orders</th><th class="num">Line Items</th>
             <th>Order ≥ 7d</th><th>Recv ≤ 3d</th><th>Driver Weekly</th><th>Stale Days</th><th>POs</th>
           </tr></thead><tbody>`;
           for (const p of projSorted) {
             html += `<tr>
               <td><strong>${escapeHtml(p.ProjectCode || p.CleanProjectCode || "—")}</strong></td>
+              <td>${statusTag(p.ProjectStatus)}</td>
               <td class="num">${fmtInt(p.TotalOrders)}</td>
               <td class="num">${fmtInt(p.TotalOrderLineItems)}</td>
               <td>${badge(p.OrderingAdvanceNoticePct, t.order)}</td>
@@ -440,6 +484,7 @@
 
       let html = `<table><thead><tr>
         ${th("CleanProjectCode", "Project #")}
+        ${th("ProjectStatus", "Status")}
         ${th("SiteSupervisor", "Supervisor")}
         ${th("TotalOrders", "Orders", true)}
         ${th("TotalOrderLineItems", "Line Items", true)}
@@ -453,6 +498,7 @@
       for (const p of sorted) {
         html += `<tr class="clickable po-btn" data-proj="${encodeURIComponent(p.CleanProjectCode)}" data-sup="${encodeURIComponent(p.SiteSupervisor)}">
           <td><strong>${escapeHtml(p.ProjectCode || p.CleanProjectCode || "—")}</strong></td>
+          <td>${statusTag(p.ProjectStatus)}</td>
           <td>${escapeHtml(p.SiteSupervisor)}</td>
           <td class="num">${fmtInt(p.TotalOrders)}</td>
           <td class="num">${fmtInt(p.TotalOrderLineItems)}</td>
@@ -504,7 +550,8 @@
       const q = document.getElementById("searchInput").value.trim().toLowerCase();
       const gradeFilter = document.getElementById("gradeFilter").value;
       const minLines = Number(document.getElementById("minLines").value) || 0;
-      const filtered = state.raw.scorecard.filter((r) => rowMatchesFilter(r, t, q, gradeFilter, minLines));
+      const statuses = getSelectedStatuses();
+      const filtered = state.raw.scorecard.filter((r) => rowMatchesFilter(r, t, q, gradeFilter, minLines, statuses));
 
       renderSummary(filtered);
       if (state.view === "supervisor") {
@@ -531,6 +578,7 @@
     for (const id of ["searchInput", "gradeFilter", "minLines", "threshOrder", "threshRecv", "threshDriver"]) {
       document.getElementById(id).addEventListener("input", render);
     }
+    document.getElementById("statusFilters").addEventListener("change", render);
 
     document.getElementById("tableContainer").addEventListener("click", (e) => {
       const th = e.target.closest("th[data-col]");
