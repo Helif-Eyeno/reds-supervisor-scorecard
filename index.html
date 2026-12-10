@@ -615,7 +615,7 @@
       if (e.target.id === "modalBackdrop") document.getElementById("modalBackdrop").classList.remove("open");
     });
 
-    fetch("./scorecard_data.json")
+    fetch(`./scorecard_data.json?v=${Date.now()}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((data) => {
         state.raw = data;
